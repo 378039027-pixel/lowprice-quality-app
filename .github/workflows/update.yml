@@ -1,0 +1,73 @@
+name: Daily score · GitHub Pages
+
+on:
+  schedule:
+    # 10:10 UTC = 18:10 Asia/Shanghai, Monday–Friday after A-share close
+    - cron: '10 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: low-price-quality-pages
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout score engine and latest cache
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Refresh market data and render mobile score app
+        env:
+          TZ: Asia/Shanghai
+          PYTHONUNBUFFERED: '1'
+        run: python .claudian/stock_score/scripts/update_daily.py --refresh-positions 240
+
+      - name: Persist latest verified cache and mobile feed
+        run: |
+          git config user.name "LowPrice Score Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add mobile/data.json mobile/data.js \
+            .claudian/stock_score/cache/price_positions_latest.json \
+            .claudian/stock_score/cache/fundamentals_latest.json \
+            .claudian/stock_score/cache/market_regime_latest.json \
+            .claudian/stock_score/cache/dashboard_payload.json
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+          else
+            DATE=$(date +%F)
+            git commit -m "data: daily score ${DATE}"
+            git push
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload mobile app artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: mobile
+
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

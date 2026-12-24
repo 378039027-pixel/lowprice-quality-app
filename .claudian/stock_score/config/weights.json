@@ -1,0 +1,12 @@
+{
+  "base_weights": {
+    "position": 25,
+    "valuation": 15,
+    "roe": 15,
+    "cash": 15,
+    "growth": 20,
+    "safety": 10
+  },
+  "auto_strength": 1.0,
+  "top_n": 30
+}

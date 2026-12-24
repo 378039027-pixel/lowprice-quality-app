@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f0e7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="低位优选">
+<meta name="format-detection" content="telephone=no">
+<title>低位优选 · 每日评分</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><div class="logo">低</div><div><h1>低位优选</h1><small>LOW-PRICE · QUALITY</small></div></div>
+    <div class="datebox"><div class="date-main" id="asOf">加载中…</div><div class="date-sub"><span class="live-dot" id="liveDot"></span><span id="updatedAt">每日评分</span></div></div>
+  </header>
+  <main>
+    <!-- 榜单 -->
+    <section class="view active" id="view-rank">
+      <div class="card market">
+        <div class="market-top">
+          <div><div class="eyebrow">MARKET TEMPERATURE · 沪深300</div><div class="risk-line"><span class="risk" id="riskNum">—</span><small>/ 100</small><span class="regime-tag" id="regimeLabel">—</span></div></div>
+          <div style="font-size:29px" aria-hidden="true">🧭</div>
+        </div>
+        <div class="gauge"><div class="needle" id="needle" style="left:50%"></div></div>
+        <div class="scale"><span>极冷 0</span><span>中性 50</span><span>极热 100</span></div>
+        <p class="market-note" id="marketNote">正在读取市场状态…</p>
+        <div class="idx-row" id="idxRow"></div>
+      </div>
+      <div class="section-head">
+        <div><h2>今日优选榜</h2><div class="meta" id="rankMeta">—</div></div>
+        <button class="refresh-btn" id="refreshBtn" aria-label="刷新数据"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.3M21 3v6h-6"/></svg><span>刷新</span></button>
+      </div>
+      <div class="search-wrap">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input class="search" id="search" type="search" placeholder="搜索股票名称 / 代码（默认看前30）" autocomplete="off" enterkeyhint="search">
+        <button class="clear" id="clearSearch" aria-label="清空">×</button>
+      </div>
+      <div id="rankList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+      <p class="disclaimer">评分只表示当前权重下的研究优先级，不构成投资建议。点击任意股票查看六维拆解。</p>
+    </section>
+
+    <!-- 调权 -->
+    <section class="view" id="view-weights">
+      <div class="card">
+        <div class="eyebrow">YOUR WEIGHTS · 你的偏好</div>
+        <h2 style="font-family:'Songti SC',Georgia,serif;font-size:23px;margin:4px 0 5px">把权重拧到你心里那杆秤</h2>
+        <p class="intro">六维原始分是0～100的绝对刻度。拖动滑块后，所有股票按新权重实时重排，榜单前30立即更新；权重不用手动凑成100，系统自动归一化。</p>
+        <div id="sliders"></div>
+        <div class="strength-box">
+          <div class="strength-head"><span>自动倾斜强度</span><output id="strengthVal">—</output></div>
+          <input id="strength" type="range" min="0" max="100" step="5" aria-label="自动倾斜强度">
+          <p class="tiny">100%＝启用完整市场倾斜规则，单维相对调整上限±30%；0%＝完全按你的手动权重。当前市场只做有限倾斜，不预测涨跌。</p>
+        </div>
+        <div class="btn-row"><button class="btn primary" id="resetWeights">恢复默认</button><button class="btn" id="copyWeights">复制权重配置</button></div>
+      </div>
+      <div class="card">
+        <div class="effective-head"><h3>今日生效权重</h3><span>手动基准 × 市场倾斜 → 归一化</span></div>
+        <div id="effectiveBars"></div>
+        <p class="tiny" id="tiltExplain"></p>
+      </div>
+      <div class="card">
+        <div class="effective-head"><h3>你的改动保存在哪</h3></div>
+        <p class="tiny" style="margin-top:0;font-size:11.5px">滑块设置保存在本机浏览器，不会上传，也不会被每日数据更新覆盖。更换手机、清理浏览器或“添加到主屏幕”后如使用独立存储，需重新调整；可先用“复制权重配置”备份。</p>
+      </div>
+      <p class="disclaimer">默认权重：低位25 / 估值15 / ROE15 / 含金量15 / 成长20 / 安全10。调高成长会更偏进攻；调高现金与安全会更偏防守。</p>
+    </section>
+
+    <!-- 说明 -->
+    <section class="view" id="view-about">
+      <div class="install-tip"><h3>把「低位优选」装到手机桌面</h3><p><b>iPhone：</b>Safari 打开本页 → 点底部“分享” → “添加到主屏幕”。<br><b>Android：</b>Chrome 打开本页 → 右上角菜单 → “安装应用 / 添加到主屏幕”。以后点图标即可全屏查看。</p></div>
+      <div class="rule-card card"><h3><span class="num">01</span>低价 ≠ 低估，高分 ≠ 会涨</h3><p>这张表把“价格在历史低位”和“公司质量较好”拆成六个维度，让不同风格的股票可以放在同一把尺子上比较。它只缩小研究范围，不替代财报阅读、行业判断和估值。</p></div>
+      <details open><summary>六维评分怎么算</summary><ul>
+        <li><b>低位程度</b>：距历史低位越近越高。先算后复权收盘/上市以来后复权最低价=R，再算 <span class="formula">100×exp(-ln2×max(R−1,0)/1.5)</span>。R≤1约100分，R=1.5约80，R=2约63，R=3约40。</li>
+        <li><b>估值吸引力</b>：PE(TTM)与PB各占一半。PE从40倍→0分、8倍及以下→100；PB从6倍→0、0.8倍及以下→100；负值计0。</li>
+        <li><b>盈利能力</b>：年化ROE，5%→0分，25%及以上→100分，线性。</li>
+        <li><b>利润含金量</b>：扣非/归母与经营现金流/归母各半。前者0.5→0、1.0→100；后者0.3→0、1.0→100；利润为负该维0。</li>
+        <li><b>成长性</b>：营收同比60%＋归母同比40%。营收−10%→0、30%→100；归母−20%→0、80%→100；极端值封顶100。</li>
+        <li><b>财务安全</b>：资产负债率越低越高。80%→0分，20%及以下→100分。</li>
+      </ul></details>
+      <details><summary>最低入池底线与数据口径</summary><ul>
+        <li>沪深主板＋创业板A股；剔除ST/退市风险、B股、当日无成交；要求归母与扣非为正、PE/PB为正、年化ROE≥8%、经营现金流为正、资产负债率≤75%；发布排名只保留上市满3年。</li>
+        <li>历史低位用<b>乘法后复权</b>月线＋当月日线，避免高分红、除权造成的假低位。</li>
+        <li>财务数据来自东方财富F10最新报告期；当前为2026年三季报。年化ROE为累计EPS×年化系数/BPS的近似。</li>
+        <li>数据来自公开接口，可能延迟、限流或有个别缺失；显示日期以顶部数据日期为准。缺数据时保留上一次有效缓存并标注。</li>
+      </ul></details>
+      <details><summary>动态权重规则：防守还是进攻？</summary><ul>
+        <li>用沪深300收盘相对20/60/200日均线的位置＋20日动量，得到0～100风险偏好分。</li>
+        <li>市场偏弱时，自动提高低位、估值、现金质量和财务安全权重，降低成长；偏强时反向。各维相对调整幅度不超过±30%，ROE不参与择时。</li>
+        <li>这是透明的风险偏好倾斜，不是市场预测，也没有回测保证。</li>
+      </ul></details>
+      <details><summary>隐私与离线</summary><ul>
+        <li>应用完全本地运行：无账号、无埋点、无广告。调权设置只保存在本机；行情与评分由你的电脑每日生成。</li>
+        <li>在线打开会取最新 data.json；离线时使用上次成功缓存。原生 App 封装可保留同一界面并接入推送，但每日数据仍需由电脑或云服务生成。</li>
+      </ul></details>
+      <p class="disclaimer">低位优选 · 个人研究工具 v1.0<br>模型有边界，市场有风险，决策需独立。</p>
+    </section>
+  </main>
+</div>
+
+<!-- 底部导航 -->
+<nav class="nav" aria-label="主导航">
+  <button class="nav-btn active" data-view="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>今日榜单</span></button>
+  <button class="nav-btn" data-view="weights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg><span>动态调权</span></button>
+  <button class="nav-btn" data-view="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></svg><span>规则说明</span></button>
+</nav>
+
+<!-- 详情底部抽屉 -->
+<div class="sheet-mask" id="mask"></div><aside class="sheet" id="sheet" aria-modal="true" role="dialog"><div class="grab"></div><div id="sheetContent"></div></aside>
+<div class="toast" id="toast"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
