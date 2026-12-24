@@ -31,6 +31,8 @@ jobs:
           python-version: '3.11'
 
       - name: Refresh market data and render mobile score app
+        timeout-minutes: 30
+        continue-on-error: true
         env:
           TZ: Asia/Shanghai
           PYTHONUNBUFFERED: '1'
