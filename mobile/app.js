@@ -5,6 +5,7 @@
   const SHORT = {position:'低位',valuation:'估值',roe:'ROE',cash:'含金量',growth:'成长',safety:'安全'};
   const HINTS = {position:'距历史低位',valuation:'PE + PB',roe:'资本回报',cash:'扣非 + 现金流',growth:'营收 + 净利',safety:'低负债'};
   const STORE = 'lowPriceMobile.v1';
+  const MA_TOPIC = 'lowprice-ma-62a6c1be0e76';
   const $ = id => document.getElementById(id);
   let payload = window.__STOCK_DATA__ || null;
   if (!payload) {
@@ -18,6 +19,9 @@
   } catch(e) {}
   let query = '';
   let selected = null;
+  let maPayload = window.__MA_DATA__ || null;
+  if (!maPayload) { try { maPayload = JSON.parse(localStorage.getItem('lowPriceMobile.lastMa') || 'null'); } catch(e) {} }
+  let maFilter = 'all';
 
   const fmt = (x,d=1) => (x===null || x===undefined || Number.isNaN(Number(x))) ? '—' : Number(x).toFixed(d);
   const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
@@ -133,7 +137,65 @@
     document.querySelectorAll('.stock-card').forEach(el=>el.classList.toggle('open',el.dataset.code===code));
   }
   function closeDetail() { selected=null; $('mask').classList.remove('show'); $('sheet').classList.remove('show'); document.body.style.overflow=''; document.querySelectorAll('.stock-card.open').forEach(el=>el.classList.remove('open')); }
-  function renderAll() { renderHeader(); renderMarket(); renderSliders(); renderWeightsResult(); renderRank(); }
+
+  // ===== 并购雷达 =====
+  const MA_CAT_ORDER = ['major','control','acquisition','divestiture','equity_transfer'];
+  function maTime(iso) {
+    if(!iso) return '—';
+    const d=new Date(iso); if(Number.isNaN(d.getTime())) return String(iso).slice(5,16).replace('T',' ');
+    const mm=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'),hh=String(d.getHours()).padStart(2,'0'),mi=String(d.getMinutes()).padStart(2,'0');
+    return `${mm}-${dd} ${hh}:${mi}`;
+  }
+  function maRelative(iso) {
+    const d=new Date(iso); if(Number.isNaN(d.getTime())) return '';
+    const mins=Math.round((Date.now()-d.getTime())/60000);
+    if(mins<1) return '刚刚'; if(mins<60) return mins+'分钟前'; if(mins<1440) return Math.floor(mins/60)+'小时前'; if(mins<2880) return '昨天';
+    return `${d.getMonth()+1}月${d.getDate()}日`;
+  }
+  function renderMa() {
+    if(!maPayload || !Array.isArray(maPayload.events)) { $('maList').innerHTML='<div class="empty"><div class="big">📡</div>并购雷达数据尚未发布<br><span style="font-size:11px">稍后点刷新</span></div>'; return; }
+    $('maHighNew').textContent=maPayload.high_new ?? '—';
+    $('maTotal').textContent=maPayload.total ?? maPayload.events.length;
+    $('maUpdated').textContent=maTime(maPayload.updated_at);
+    $('maTopicLabel').textContent=MA_TOPIC; $('maTopicLabel').style.cursor='pointer'; $('maTopicLabel').title='点击打开 ntfy 订阅页'; $('maTopicLabel').onclick=()=>window.open('https://ntfy.sh/'+MA_TOPIC,'_blank');
+    const events=maPayload.events;
+    let filters=[['all','全部',events.length],['high','高信号',events.filter(e=>e.priority==='high').length]];
+    MA_CAT_ORDER.forEach(k=>filters.push([k,maPayload.categories[k].label,events.filter(e=>e.category===k).length]));
+    $('maFilters').innerHTML=filters.map(f=>`<button class="ma-filter ${maFilter===f[0]?'active':''}" data-ma="${f[0]}">${f[1]}<small>${f[2]}</small></button>`).join('');
+    let list=events.filter(e=>maFilter==='all'?true:(maFilter==='high'?e.priority==='high':e.category===maFilter));
+    list=list.slice().sort((a,b)=>String(b.last_time).localeCompare(String(a.last_time)));
+    if(!list.length){ $('maList').innerHTML='<div class="empty"><div class="big">🕊️</div>这个分类暂时没有事件</div>'; return; }
+    let html='',lastDay='';
+    list.forEach(e=>{
+      const d=new Date(e.last_time||e.first_time); const day=Number.isNaN(d.getTime())?'近期':`${d.getMonth()+1}月${d.getDate()}日`;
+      if(day!==lastDay){ html+=`<div class="ma-day">${day}</div>`; lastDay=day; }
+      const fresh=e.stage==='new' && e.priority!=='low';
+      const cat=maPayload.categories[e.category]||{label:e.category,icon:''};
+      html+=`<article class="ma-card ${e.priority}${e.category}" data-url="${esc(e.url)}">
+        <div class="ma-card-top"><span class="ma-badge ${e.category}">${cat.label}</span><span class="ma-time">${maRelative(e.last_time||e.first_time)} · ${maTime(e.last_time||e.first_time)}</span></div>
+        <div class="ma-stockline"><span class="ma-stockname">${esc(e.name)}</span><span class="ma-code">${esc(e.code)}</span><span class="ma-stage ${e.stage}">${e.stage_label||e.stage}</span></div>
+        <h3>${esc(e.title)}</h3>
+        <div class="ma-card-bottom"><span class="ma-meta">${e.priority==='high'?'高信号 · ':''}${fresh?'首次披露，可推送提醒':'状态更新 · 仅站内展示'}${e.docs>1?' · 同组公告'+e.docs+'份':''}</span><a class="ma-link" href="${esc(e.url)}" target="_blank" rel="noopener">查看原文 ↗</a></div>
+      </article>`;
+    });
+    $('maList').innerHTML=html;
+  }
+  async function refreshMa(silent=false) {
+    const btn=$('maRefresh'); if(btn && btn.classList.contains('loading')) return;
+    if(btn) btn.classList.add('loading');
+    try {
+      const res=await fetch('ma.json?ts='+Date.now(),{cache:'no-store'}); if(!res.ok) throw new Error('HTTP '+res.status);
+      const data=await res.json(); if(!Array.isArray(data.events)) throw new Error('bad ma data');
+      maPayload=data; try{localStorage.setItem('lowPriceMobile.lastMa',JSON.stringify(data));}catch(e){}
+      renderMa(); if(!silent) toast('并购雷达已刷新');
+    } catch(e) { if(!silent) toast('暂时无法联网，显示上次雷达数据'); }
+    finally { if(btn) btn.classList.remove('loading'); }
+  }
+  if($('maRefresh')) $('maRefresh').addEventListener('click',()=>refreshMa(false));
+  if($('maFilters')) $('maFilters').addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(!b)return;maFilter=b.dataset.ma;renderMa();});
+  setInterval(()=>{ if($('view-ma') && $('view-ma').classList.contains('active')) refreshMa(true); },60000);
+
+  function renderAll() { renderHeader(); renderMarket(); renderSliders(); renderWeightsResult(); renderRank(); renderMa(); }
 
   // navigation
   document.querySelectorAll('.nav-btn').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));$('view-'+btn.dataset.view).classList.add('active');window.scrollTo({top:0,behavior:'smooth'});}));
@@ -147,6 +209,7 @@
   $('refreshBtn').addEventListener('click',async()=>{const btn=$('refreshBtn');if(btn.classList.contains('loading'))return;btn.classList.add('loading');try{const res=await fetch('data.json?ts='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();if(!data.records||!data.regime)throw new Error('bad data');payload=data;try{localStorage.setItem('lowPriceMobile.lastData',JSON.stringify(data));}catch(e){}renderAll();if(selected)openDetail(selected);toast('已更新至 '+payload.as_of);}catch(e){toast('暂时无法联网，显示上次缓存');}finally{btn.classList.remove('loading');}});
 
   if(payload) renderAll(); else $('rankList').innerHTML='<div class="empty"><div class="big">⚠️</div>没有读到评分数据<br><span style="font-size:11px">请确认 data.json 已生成，然后重试</span></div>';
+  refreshMa(true);
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')) {
     window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
   }
