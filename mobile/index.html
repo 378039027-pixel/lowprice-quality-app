@@ -73,19 +73,6 @@
       <p class="disclaimer">默认权重：低位25 / 估值15 / ROE15 / 含金量15 / 成长20 / 安全10。调高成长会更偏进攻；调高现金与安全会更偏防守。</p>
     </section>
 
-    <!-- 并购雷达 -->
-    <section class="view" id="view-ma">
-      <div class="card ma-hero">
-        <div class="ma-title-row"><div><div class="eyebrow">M&amp;A RADAR · 全市场公告实时扫描</div><h2>并购雷达</h2><p class="ma-desc">盯住交易所最新公告，把重大资产重组、控制权变更、要约收购、资产股权买卖从海量披露里挑出来。</p></div><div style="font-size:32px" aria-hidden="true">📡</div></div>
-        <div class="ma-stats"><div class="ma-stat"><div class="n hot" id="maHighNew">—</div><div class="k">高信号首次披露</div></div><div class="ma-stat"><div class="n" id="maTotal">—</div><div class="k">近30天事件</div></div><div class="ma-stat"><div class="n" id="maUpdated" style="font-size:14px;padding-top:5px">—</div><div class="k">最近扫描</div></div></div>
-        <div class="ma-tools"><span class="ma-scan"><span class="live-dot"></span>云端每5分钟扫描，发现新事件推送</span><button class="ma-refresh" id="maRefresh">↻ 刷新雷达</button></div>
-        <div class="ma-note"><b>推送：</b>首次披露的重大重组/控制权/收购/出售会发手机提醒；进展、修订、完成、终止与股东小额转让仅在 App 内归类展示。请安装 ntfy 并订阅主题 <b id="maTopicLabel">—</b>。仅公开信息提醒，不构成投资建议。</div>
-      </div>
-      <div class="ma-filters" id="maFilters"></div>
-      <div id="maList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-      <p class="disclaimer">公告标题由规则自动归类，可能存在漏判或误判；交易方案、金额、是否构成重组上市及实施风险，请点击“查看公告原文”核对。ST/＊ST公司风险更高。</p>
-    </section>
-
     <!-- 说明 -->
     <section class="view" id="view-about">
       <div class="install-tip"><h3>把「低位优选」装到手机桌面</h3><p><b>iPhone：</b>Safari 打开本页 → 点底部“分享” → “添加到主屏幕”。<br><b>Android：</b>Chrome 打开本页 → 右上角菜单 → “安装应用 / 添加到主屏幕”。以后点图标即可全屏查看。</p></div>
@@ -122,7 +109,6 @@
 <nav class="nav" aria-label="主导航">
   <button class="nav-btn active" data-view="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>今日榜单</span></button>
   <button class="nav-btn" data-view="weights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/></svg><span>动态调权</span></button>
-  <button class="nav-btn" data-view="ma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/><circle cx="19" cy="7" r="2"/></svg><span>并购雷达</span></button>
   <button class="nav-btn" data-view="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.2"/></svg><span>规则说明</span></button>
 </nav>
 
@@ -130,7 +116,6 @@
 <div class="sheet-mask" id="mask"></div><aside class="sheet" id="sheet" aria-modal="true" role="dialog"><div class="grab"></div><div id="sheetContent"></div></aside>
 <div class="toast" id="toast"></div>
 <script src="data.js"></script>
-<script src="ma.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
