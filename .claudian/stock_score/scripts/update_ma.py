@@ -158,7 +158,7 @@ def main():
     if STATE.exists():
         try: state = json.loads(STATE.read_text(encoding='utf-8'))
         except Exception: pass
-    events = {e['id']: e for e in state.get('events', [])}; seen = set(state.get('seen', [])); orig_seen = set(seen)
+    events = {e['id']: e for e in state.get('events', [])}; seen_order = list(state.get('seen', [])); seen = set(seen_order); orig_seen = set(seen)
     topic = os.environ.get('NTFY_TOPIC', '').strip()
     now = now_cst(); cutoff = now - timedelta(hours=args.hours)
     processed = material = created = pushed = 0; new_alert_events = []
@@ -177,7 +177,7 @@ def main():
             try: dt = parse_dt(dt_s)
             except Exception: continue
             if args.seed and dt < cutoff: continue
-            seen.add(aid); processed += 1
+            seen.add(aid); seen_order.append(aid); processed += 1
             code, name = pick_stock(item)
             if not code: continue
             cols = ','.join((c.get('column_name') or '') for c in (item.get('columns') or []))
@@ -232,15 +232,17 @@ def main():
     # retain 30 days for state (display latest 180)
     cutoff_keep = (now - timedelta(days=30)).isoformat()
     events = {k: v for k, v in events.items() if v.get('last_time', '') >= cutoff_keep}
-    # alerts (new events only; not progress/termination)
+    # alerts: first-disclosure events only; retry any previously unsent alert (e.g. transient network failure)
     if not args.seed and not args.no_notify:
-        for ev in new_alert_events:
-            if ev.get('alerted'): continue
+        pending = [e for e in events.values() if e.get('stage') == 'new' and e.get('priority') in ('high', 'medium') and not e.get('alerted') and not e.get('seeded')]
+        pending.sort(key=lambda e: e.get('first_time', ''))
+        for ev in pending:
             ok, info = notify_event(ev, topic, dry=args.dry_run)
-            print('NOTIFY', ev['name'], ev['title'], '->', ok, info if args.dry_run else info, flush=True)
+            print('NOTIFY', ev['name'], ev['title'], '->', ok, info, flush=True)
             if ok: ev['alerted'] = True; pushed += 1
-    last_checked = now.isoformat(timespec='seconds')
-    state_out = {'version': 1, 'last_checked': last_checked, 'events': list(events.values()), 'seen': list(seen)[-30000:]}
+    # Only data-changing runs should alter tracked files. Use latest event time, not the volatile wall clock.
+    last_checked = max([e.get('last_time', '') for e in events.values()] + [state.get('last_checked') or now.isoformat(timespec='seconds')])
+    state_out = {'version': 1, 'last_checked': last_checked, 'events': list(events.values()), 'seen': seen_order[-30000:]}
     STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(state_out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     total, high_new, changed = render(list(events.values()), last_checked)
     print(json.dumps({'processed': processed, 'material_docs': material, 'events_created': created, 'alerts_sent': pushed, 'total_events': total, 'high_new': high_new, 'output_changed': changed, 'seed': args.seed, 'dry_run': args.dry_run}, ensure_ascii=False), flush=True)
